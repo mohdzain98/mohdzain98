@@ -429,8 +429,11 @@ def render_journey(commits: list[Commit], ranked: list[str]) -> str:
     return frame(width, height, "Language Journey", subtitle, "".join(body))
 
 
-def render_visibility(commits: list[Commit], ranked: list[str]) -> str:
-    """Horizontal stacked bars per language: public vs private commits."""
+def render_visibility(commits: list[Commit], ranked: list[str], min_height: int = 0) -> str:
+    """Horizontal stacked bars per language: public vs private commits, best streak footer.
+
+    min_height pads the card to match the card beside it in the README.
+    """
     counts: dict[str, Counter] = defaultdict(Counter)
     for c in commits:
         for lang, w in c.langs.items():
@@ -439,8 +442,8 @@ def render_visibility(commits: list[Commit], ranked: list[str]) -> str:
     public = sum(1 for c in commits if c.langs and not c.private)
     private = sum(1 for c in commits if c.langs and c.private)
 
-    width, row_h, top = CARD_W, 30, 90
-    height = top + len(rows) * row_h + 14
+    width, row_h, top = CARD_W, 28, 90
+    height = max(top + len(rows) * row_h + 46, min_height)
     x0, x1 = max(104, 20 + max(len(l) for l in rows) * 6.6 + 12), width - 118
     scale = (x1 - x0) / max((sum(counts[l].values()) for l in rows), default=1)
     fills = {"public": "var(--pub)", "private": "var(--pri)"}
@@ -457,6 +460,7 @@ def render_visibility(commits: list[Commit], ranked: list[str]) -> str:
         body.append(f'<text class="v" x="{end:.1f}" y="{y + 14}">{round(pub + priv):,}'
                     f'<tspan class="m" font-weight="400">{note}</tspan></text>')
 
+    body.append(streak_footer(commits, width, height - 42))
     subtitle = f"{public:,} public · {private:,} private commits · private names hidden"
     return frame(width, height, "Commits by Visibility", subtitle, "".join(body))
 
@@ -780,8 +784,25 @@ def best_streak(commits: list[Commit]) -> tuple[int, date | None, date | None]:
     return best
 
 
+def pct(share: float) -> str:
+    """Percent with one decimal; tiny non-zero shares read "<0.1%" instead of 0.0%."""
+    return "&lt;0.1%" if 0 < share < 0.0005 else f"{share * 100:.1f}%"
+
+
+def streak_footer(commits: list[Commit], width: int, rule_y: float) -> str:
+    """Divider line plus the "Best streak N days · dates" text below it."""
+    length, first, last = best_streak(commits)
+    if not length:
+        return ""
+    span = f"{first:%d %b %Y}" if first == last else f"{first:%d %b} – {last:%d %b %Y}"
+    return (f'<line class="g" x1="20" x2="{width - 20}" y1="{rule_y}" y2="{rule_y}"/>'
+            f'<text class="l" x="20" y="{rule_y + 24}">Best streak '
+            f'<tspan class="v" font-size="13">{length} days</tspan>'
+            f'<tspan class="m"> · {span}</tspan></text>')
+
+
 def render_code(owned: list[dict], commits: list[Commit], ranked: list[str]) -> str:
-    """Code by language: repo size bar, per-language size and lines written, best streak.
+    """Code by language: repo size bar, per-language size and lines written.
 
     Size comes from Linguist bytes in owned repos (no forks); lines written are
     the additions/deletions in the user's own commits across every repo.
@@ -829,26 +850,18 @@ def render_code(owned: list[dict], commits: list[Commit], ranked: list[str]) -> 
     body.append(f'<text class="m" x="{width - 20}" y="{head_y}" text-anchor="end">Lines written (+ added  − deleted)</text>')
     rows = [(lang, size[lang], added[lang], deleted[lang], color(lang, ranked)) for lang in top]
     rest_langs = [l for l in set(size) | set(added) if l not in top]
-    if len(rows) < 5 and rest_langs:
-        rows.append(("Other", sum(size[l] for l in rest_langs), sum(added[l] for l in rest_langs),
+    if rest_langs:
+        rows.append((f"Other ({len(all_langs - set(top))})", sum(size[l] for l in rest_langs), sum(added[l] for l in rest_langs),
                      sum(deleted[l] for l in rest_langs), "var(--so)"))
     for i, (lang, n_bytes, n_add, n_del, fill) in enumerate(rows):
-        ry = head_y + 26 + i * 26
+        ry = head_y + 26 + i * 28
         body.append(f'<circle cx="26" cy="{ry - 4}" r="5" style="fill:{fill}"/>')
         body.append(f'<text class="l" x="38" y="{ry}">{escape(lang)}</text>')
         body.append(f'<text class="v" x="194" y="{ry}" text-anchor="end">{fmt_bytes(n_bytes)}</text>')
-        body.append(f'<text class="m" x="236" y="{ry}" text-anchor="end">{n_bytes / total_size * 100:.1f}%</text>')
+        body.append(f'<text class="m" x="236" y="{ry}" text-anchor="end">{pct(n_bytes / total_size)}</text>')
         body.append(f'<text class="v" x="{width - 86}" y="{ry}" text-anchor="end">+{fmt_lines(n_add)}</text>')
         body.append(f'<text class="m" x="{width - 20}" y="{ry}" text-anchor="end">−{fmt_lines(n_del)}</text>')
 
-    rule_y = head_y + 26 + 5 * 26 - 8
-    body.append(f'<line class="g" x1="20" x2="{width - 20}" y1="{rule_y}" y2="{rule_y}"/>')
-    length, first, last = best_streak(commits)
-    if length:
-        span = f"{first:%d %b %Y}" if first == last else f"{first:%d %b} – {last:%d %b %Y}"
-        body.append(f'<text class="l" x="20" y="{rule_y + 24}">Best streak '
-                    f'<tspan class="v" font-size="13">{length} days</tspan>'
-                    f'<tspan class="m"> · {span}</tspan></text>')
     return frame(width, height, "Code by Language", subtitle, "".join(body))
 
 
@@ -871,9 +884,11 @@ def main() -> None:
     repo_langs = Counter((r["primaryLanguage"] or {}).get("name") for r in repos)
     extra = [l for l, _ in repo_langs.most_common() if l and l not in ranked]
     color_langs = (ranked + extra)[:len(PALETTE_LIGHT)]
+    journey = render_journey(commits, ranked)
+    journey_height = int(re.search(r'viewBox="0 0 \d+ (\d+)"', journey).group(1))  # pad its neighbour
     cards = {
-        "language-journey.svg": render_journey(commits, ranked),
-        "commit-visibility.svg": render_visibility(commits, ranked),
+        "language-journey.svg": journey,
+        "commit-visibility.svg": render_visibility(commits, ranked, journey_height),
         "active-repos.svg": render_active(commits, color_langs),
         "repo-constellation.svg": render_constellation(commits, color_langs, viewer["login"]),
         "repo-languages.svg": render_repo_languages(owned, color_langs),
