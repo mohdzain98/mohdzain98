@@ -71,7 +71,7 @@ query($cursor: String) {
       affiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER],
       ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
       pageInfo { hasNextPage endCursor }
-      nodes { nameWithOwner isPrivate isFork primaryLanguage { name }
+      nodes { nameWithOwner isPrivate isFork pushedAt primaryLanguage { name }
               languages(first: 30) { edges { size node { name } } } }
     }
   }
@@ -715,12 +715,16 @@ def render_repo_languages(owned: list[dict], ranked: list[str]) -> str:
     outside label joined by a connector line. No legend.
     """
     counts: dict[str, Counter] = defaultdict(Counter)
+    latest: dict[str, str] = {}  # newest push per language, ISO strings sort by time
     for repo in owned:
         lang = (repo["primaryLanguage"] or {}).get("name")
         if lang:
             counts[lang]["private" if repo["isPrivate"] else "public"] += 1
+            latest[lang] = max(latest.get(lang, ""), repo.get("pushedAt") or "")
     size = {lang: sum(c.values()) for lang, c in counts.items()}
-    top = sorted(size, key=lambda l: (-size[l], l))[:5]
+    # Ties go to the language pushed most recently, so new work wins over old.
+    by_recent = sorted(size, key=lambda l: latest[l], reverse=True)
+    top = sorted(by_recent, key=lambda l: -size[l])[:5]  # stable sort keeps recency within ties
     total = sum(size[l] for l in top) or 1
 
     width, height = 320, 340
