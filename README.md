@@ -12,7 +12,7 @@
  - ⚡ Previously, completed M.Tech in Mathematics and Computing at **Indian Institute of Technology ISM, Dhanbad**
   
  - 📫 How to reach me : zainmohd1998@gmail.com linkedin:https://www.linkedin.com/in/zainatlink/
- - 📌 More detaild are here <a href="https://mohdzain.com">mohdzain.com</a>
+ - 📌 More details are here <a href="https://mohdzain.com">mohdzain.com</a>
 </div>
 <div>
 <h3 align="left">Languages and Tools Exposure:</h3>
