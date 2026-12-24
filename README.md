@@ -64,6 +64,13 @@
 	<img src="https://img.shields.io/badge/Genie-Databricks-FF3621?style=for-the-badge&logo=databricks&logoColor=white" />
 </p>
 
+<h3 align="left">Certifications:</h3>
+<p>
+	<a href="https://www.credly.com/badges/ef69c7cc-33ad-4c63-a22d-6e38c29ae934/public_url">
+		<img src="./assets/claude-certified-architect-foundations.png" width="120" alt="Claude Certified Architect - Foundations, issued by Anthropic (verify on Credly)" title="Claude Certified Architect - Foundations · click to verify on Credly" />
+	</a>
+</p>
+
 <h3 align="left">Github Stats:</h3>
 
 ![](https://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=mohdzain98&theme=github&animation=load&duration=1&name=Mohd+Zain)
